@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 자율주행 자동차 원리와 이해 실습 - 인하공업전문대학</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-gradient: radial-gradient(circle at top right, #1e3a8a 0%, #0f172a 60%, #090d16 100%);
+            --card-bg: rgba(30, 41, 59, 0.78);
+            --card-border: rgba(255, 255, 255, 0.14);
+            --accent-yellow: #facc15;
+            --accent-blue: #38bdf8;
+            --accent-coral: #ff6b4a;
+            --accent-coral-hover: #ff522b;
+            --accent-green: #10b981;
+            --text-main: #f8fafc;
+            --text-sub: #cbd5e1;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+            background: var(--bg-gradient);
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            line-height: 1.6;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 36px 16px;
+        }
+
+        .poster-container {
+            width: 100%;
+            max-width: 980px;
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid var(--card-border);
+            border-radius: 28px;
+            padding: 44px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+
+        .badges { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+        .badge-free {
+            background-color: var(--accent-yellow);
+            color: #0f172a;
+            font-weight: 800;
+            padding: 8px 18px;
+            border-radius: 999px;
+            font-size: 0.95rem;
+        }
+
+        .badge-info {
+            background-color: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: var(--text-main);
+            font-weight: 600;
+            padding: 8px 18px;
+            border-radius: 999px;
+            font-size: 0.95rem;
+        }
+
+        .date-box {
+            background: linear-gradient(135deg, #ff6b4a 0%, #e11d48 100%);
+            padding: 12px 22px;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 10px 20px rgba(255, 107, 74, 0.25);
+        }
+
+        .date-box .year { font-size: 0.85rem; font-weight: 600; opacity: 0.95; display: block; }
+        .date-box .days { font-size: 1.35rem; font-weight: 800; }
+
+        .header-title { margin-bottom: 28px; }
+        .host-label { color: var(--accent-blue); font-weight: 700; font-size: 1rem; margin-bottom: 8px; }
+        .header-title h1 { font-size: clamp(1.9rem, 4.5vw, 3rem); font-weight: 800; line-height: 1.25; margin-bottom: 10px; }
+        .header-title h1 span { color: var(--accent-yellow); }
+        .header-title p { font-size: 1.15rem; color: var(--text-sub); }
+
+        .overview-banner {
+            margin-bottom: 32px;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            background: #0b1120;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+        }
+
+        .overview-banner img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .media-showcase {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid var(--card-border);
+            border-radius: 22px;
+            padding: 24px;
+            margin-bottom: 32px;
+        }
+
+        .section-label {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--accent-yellow);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .media-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 20px;
+            align-items: stretch;
+        }
+
+        .video-wrapper {
+            position: relative;
+            border-radius: 14px;
+            overflow: hidden;
+            background: #000;
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .video-wrapper video {
+            width: 100%;
+            height: 100%;
+            max-height: 340px;
+            object-fit: cover;
+            display: block;
+        }
+
+        .media-caption {
+            background: rgba(15, 23, 42, 0.95);
+            padding: 10px 14px;
+            font-size: 0.88rem;
+            color: var(--text-sub);
+            border-top: 1px solid var(--card-border);
+        }
+
+        .photo-viewer {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .main-photo-box {
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid var(--card-border);
+            height: 250px;
+            background: #090d16;
+        }
+
+        .main-photo-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .thumb-strip {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+        }
+
+        .thumb-strip img {
+            width: 100%;
+            height: 56px;
+            object-fit: cover;
+            border-radius: 8px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            opacity: 0.65;
+            transition: all 0.2s ease;
+        }
+
+        .thumb-strip img:hover,
+        .thumb-strip img.active {
+            opacity: 1;
+            border-color: var(--accent-yellow);
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.25fr;
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .spec-card, .day-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 24px;
+        }
+
+        .spec-card h3 { font-size: 1.18rem; margin-bottom: 14px; color: var(--accent-blue); }
+
+        .spec-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+        .spec-tag {
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            color: var(--accent-blue);
+            font-size: 0.84rem;
+            font-weight: 600;
+            padding: 5px 11px;
+            border-radius: 8px;
+        }
+
+        .highlight-list { list-style: none; font-size: 0.95rem; color: var(--text-sub); }
+        .highlight-list li { margin-bottom: 12px; display: flex; align-items: flex-start; gap: 8px; }
+
+        .curriculum-col { display: flex; flex-direction: column; gap: 18px; }
+
+        .day-header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+        .day-num {
+            width: 28px; height: 28px; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 0.92rem;
+        }
+        .day-1 .day-num { background-color: #2563eb; color: #fff; }
+        .day-2 .day-num { background-color: var(--accent-yellow); color: #0f172a; }
+        .day-header h2 { font-size: 1.12rem; font-weight: 700; }
+        .day-header span { font-size: 0.84rem; color: var(--text-sub); margin-left: auto; }
+
+        .lesson-list { list-style: none; }
+        .lesson-list li {
+            position: relative; padding-left: 20px; margin-bottom: 8px;
+            font-size: 0.94rem; color: #e2e8f0;
+        }
+        .lesson-list li::before {
+            content: "▸"; position: absolute; left: 2px;
+            color: var(--accent-blue); font-weight: bold;
+        }
+        .day-2 .lesson-list li::before { color: var(--accent-yellow); }
+
+        .notice-box {
+            background: rgba(56, 189, 248, 0.12);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            border-radius: 16px;
+            padding: 18px 24px;
+            margin-bottom: 28px;
+        }
+        .notice-box strong { display: block; color: var(--accent-blue); font-size: 1.05rem; margin-bottom: 4px; }
+        .notice-box p { font-size: 0.95rem; color: var(--text-sub); }
+
+        .footer-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 20px; padding-top: 22px;
+            border-top: 1px solid var(--card-border);
+        }
+        .meta-info { display: flex; flex-wrap: wrap; gap: 18px; font-size: 0.95rem; color: var(--text-sub); }
+        .footer-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+        .cta-button {
+            background-color: var(--accent-coral);
+            color: #ffffff;
+            text-decoration: none;
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: 800;
+            font-size: 1.1rem;
+            padding: 16px 36px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 10px 25px rgba(255, 107, 74, 0.4);
+            transition: all 0.2s ease;
+        }
+        .cta-button:hover {
+            background-color: var(--accent-coral-hover);
+            transform: translateY(-2px);
+        }
+
+        .admin-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: var(--text-sub);
+            text-decoration: none;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.88rem;
+            font-weight: 600;
+            padding: 12px 18px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            transition: all 0.2s ease;
+        }
+        .admin-btn:hover {
+            background: rgba(255, 255, 255, 0.16);
+            color: var(--text-main);
+        }
+
+        /* 수강신청 및 관리자 섹션 (항상 페이지 하단에 배치되어 자바스크립트 차단 환경에서도 100% 보임) */
+        .section-panel {
+            margin-top: 32px;
+            background: #1e293b;
+            border: 2px solid var(--accent-blue);
+            border-radius: 24px;
+            padding: 32px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+        }
+
+        .section-panel.admin-theme {
+            border-color: rgba(255, 255, 255, 0.25);
+            background: #162033;
+        }
+
+        .panel-title {
+            font-size: 1.45rem;
+            font-weight: 800;
+            margin-bottom: 6px;
+            color: var(--accent-yellow);
+        }
+        .panel-sub {
+            font-size: 0.94rem;
+            color: var(--text-sub);
+            margin-bottom: 22px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        .form-group { margin-bottom: 16px; }
+        .form-group label {
+            display: block;
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+            color: var(--text-main);
+        }
+        .form-group label span { color: var(--accent-coral); }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            background: #0f172a;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 12px;
+            padding: 12px 14px;
+            color: #fff;
+            font-family: inherit;
+            font-size: 0.96rem;
+            outline: none;
+        }
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            border-color: var(--accent-blue);
+        }
+
+        .lifelong-guide-card {
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.5);
+            border-radius: 14px;
+            padding: 18px 20px;
+            margin: 10px 0 22px;
+        }
+        .lifelong-guide-card .step-title {
+            font-weight: 800;
+            color: var(--accent-blue);
+            font-size: 1.05rem;
+            margin-bottom: 6px;
+        }
+        .lifelong-guide-card p {
+            font-size: 0.94rem;
+            color: var(--text-sub);
+            margin-bottom: 12px;
+        }
+        .lifelong-link-btn {
+            display: inline-block;
+            background: #2563eb;
+            color: #fff;
+            text-decoration: none;
+            font-weight: 800;
+            font-size: 0.95rem;
+            padding: 11px 20px;
+            border-radius: 10px;
+        }
+        .lifelong-link-btn:hover { background: #1d4ed8; }
+
+        .submit-btn {
+            width: 100%;
+            background: var(--accent-coral);
+            color: #fff;
+            border: none;
+            border-radius: 14px;
+            padding: 16px;
+            font-family: inherit;
+            font-size: 1.08rem;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .submit-btn:hover { background: var(--accent-coral-hover); }
+
+        .complete-banner {
+            display: none;
+            background: rgba(16, 185, 129, 0.16);
+            border: 2px solid var(--accent-green);
+            border-radius: 16px;
+            padding: 22px;
+            margin-top: 18px;
+            text-align: center;
+        }
+        .complete-banner h3 {
+            color: var(--accent-green);
+            font-size: 1.3rem;
+            margin-bottom: 8px;
+        }
+        .complete-banner p {
+            color: var(--text-main);
+            font-size: 0.95rem;
+            margin-bottom: 14px;
+        }
+
+        /* 관리자 영역 */
+        .pw-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+        .pw-bar input {
+            background: #0f172a;
+            border: 1px solid rgba(255,255,255,0.25);
+            color: #fff;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-family: inherit;
+        }
+        .pw-bar button {
+            background: var(--accent-blue);
+            color: #0f172a;
+            border: none;
+            font-weight: 800;
+            padding: 10px 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .admin-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .count-badge {
+            background: var(--accent-yellow);
+            color: #0f172a;
+            font-weight: 800;
+            padding: 6px 16px;
+            border-radius: 999px;
+            font-size: 0.95rem;
+        }
+        .csv-btn {
+            background: var(--accent-green);
+            color: #0f172a;
+            border: none;
+            font-family: inherit;
+            font-weight: 800;
+            font-size: 0.92rem;
+            padding: 9px 18px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .applicant-table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+        }
+        table.applicant-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.92rem;
+            text-align: left;
+        }
+        table.applicant-table th {
+            background: #0f172a;
+            color: var(--accent-yellow);
+            padding: 11px 12px;
+            white-space: nowrap;
+        }
+        table.applicant-table td {
+            padding: 10px 12px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            color: var(--text-main);
+        }
+
+        @media (max-width: 768px) {
+            .poster-container { padding: 24px 16px; }
+            .media-grid, .main-grid, .form-grid { grid-template-columns: 1fr; }
+            .footer-bar { flex-direction: column; align-items: stretch; text-align: center; }
+            .meta-info, .footer-actions { justify-content: center; }
+            .cta-button { width: 100%; justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="poster-container">
+    <div class="top-bar">
+        <div class="badges">
+            <span class="badge-free">🎓 국비 무료 (i-RISE 재직자)</span>
+            <span class="badge-info">주말 2일 · 총 16시간 (일 8시간)</span>
+        </div>
+        <div class="date-box">
+            <span class="year">2027년 1월</span>
+            <span class="days">30(토) - 31(일)</span>
+        </div>
+    </div>
+
+    <header class="header-title">
+        <div class="host-label">인하공업전문대학 평생교육원 · 스마트 모빌리티 과정</div>
+        <h1><span>AI 자율주행 자동차</span><br>원리와 이해 실습</h1>
+        <p>Raspberry Pi Zero 2 W 기반 딥러닝 자율주행 RC카 제작 및 주행 경진</p>
+    </header>
+
+    <div class="overview-banner">
+        <img src="overview.png" alt="AI 자율주행 실무 교육 과정 개요" onerror="this.parentElement.style.display='none'">
+    </div>
+
+    <section class="media-showcase">
+        <div class="section-label">🚘 실습용 AI 자율주행 RC카 실물 미리보기</div>
+        <div class="media-grid">
+            <div class="video-wrapper">
+                <video controls autoplay muted loop playsinline poster="car_1.jpg">
+                    <source src="rc_demo.mp4" type="video/mp4">
+                    브라우저가 동영상 재생을 지원하지 않습니다.
+                </video>
+                <div class="media-caption">▶ 실습용 자율주행 RC카 외관 및 조향 구동 영상</div>
+            </div>
+
+            <div class="photo-viewer">
+                <div class="main-photo-box">
+                    <img id="mainPhoto" src="car_1.jpg" alt="자율주행 RC카 상세 사진">
+                </div>
+                <div class="thumb-strip">
+                    <img src="car_1.jpg" class="active" onclick="changePhoto(this)" alt="측면 구조">
+                    <img src="car_2.jpg" onclick="changePhoto(this)" alt="측전면">
+                    <img src="car_3.jpg" onclick="changePhoto(this)" alt="후면 커넥터">
+                    <img src="car_4.jpg" onclick="changePhoto(this)" alt="상단 카메라">
+                    <img src="car_5.jpg" onclick="changePhoto(this)" alt="정면 초음파센서">
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="main-grid">
+        <div class="spec-card">
+            <h3>🛠️ 하드웨어 &amp; AI 기술 스택</h3>
+            <div class="spec-tags">
+                <span class="spec-tag">Raspberry Pi Zero 2 W</span>
+                <span class="spec-tag">5MP 카메라 모듈</span>
+                <span class="spec-tag">초음파 거리 센서</span>
+                <span class="spec-tag">OpenCV</span>
+                <span class="spec-tag">TensorFlow / Keras</span>
+            </div>
+            <ul class="highlight-list">
+                <li>✅ <div><strong>1인 1키트 지급:</strong> 개인별 완성형 자율주행 RC카로 전 과정 직접 실습 (이론 20% + 실습 80%)</div></li>
+                <li>✅ <div><strong>1:1 수준별 집중 코칭:</strong> 기초 세팅부터 코드 구현까지 밀착 지도로 비전공자도 완주 가능</div></li>
+                <li>✅ <div><strong>실전 자율주행 대회:</strong> 직접 학습시킨 AI 모델로 실제 트랙 주행 평가 및 시상</div></li>
+            </ul>
+        </div>
+
+        <div class="curriculum-col">
+            <div class="day-card day-1">
+                <div class="day-header">
+                    <div class="day-num">1</div>
+                    <h2>기본 구축 및 데이터 수집 (토)</h2>
+                    <span>09:00 ~ 16:40</span>
+                </div>
+                <ul class="lesson-list">
+                    <li>자율주행 시스템 구조 이해 및 Raspberry Pi OS/카메라 설정</li>
+                    <li>Python 모터·서보 제어 및 키보드 주행 프로그램 구현</li>
+                    <li>주행 영상 캡처 및 조향각 데이터셋(CSV) 구축</li>
+                    <li>CNN 기반 딥러닝 자율주행 모델 구조 및 학습 개념 이해</li>
+                </ul>
+            </div>
+
+            <div class="day-card day-2">
+                <div class="day-header">
+                    <div class="day-num">2</div>
+                    <h2>딥러닝 학습 및 자율주행 구현 (일)</h2>
+                    <span>09:00 ~ 16:40</span>
+                </div>
+                <ul class="lesson-list">
+                    <li>주행 이미지 전처리(리사이징·정규화) 및 라벨링 검증</li>
+                    <li>TensorFlow / Keras CNN 모델 구현 및 학습·성능 분석</li>
+                    <li>실시간 카메라 입력 기반 자율주행 예측 및 주행 안정화 튜닝</li>
+                    <li><strong>AI 자율주행 대회</strong> (트랙 주행 평가, 시상 및 수료)</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="notice-box">
+        <strong>📌 수강생 필수 안내 (사전 회원가입)</strong>
+        <p>아래 <strong>[지금 수강 신청하기]</strong> 버튼을 눌러 기본 인적사항을 등록하신 뒤, <strong>인하공업전문대학 평생교육원 사이트에 회원가입</strong>을 완료해 주셔야 최종 접수됩니다.</p>
+    </div>
+
+    <footer class="footer-bar">
+        <div class="meta-info">
+            <div>📍 <strong>장소:</strong> 인하공전 수기가공실 (11호관 101호)</div>
+            <div>👥 <strong>대상:</strong> 재직자 (신중년 구직자 포함)</div>
+        </div>
+        <div class="footer-actions">
+            <a href="#adminSection" class="admin-btn">📋 신청인원 확인</a>
+            <a href="#applySection" class="cta-button">지금 수강 신청하기 ↓</a>
+        </div>
+    </footer>
+
+    <!-- 1. 수강신청 섹션 (HTML 앵커 링크로 자바스크립트 없이도 즉시 이동) -->
+    <section id="applySection" class="section-panel">
+        <div class="panel-title">📝 AI 자율주행 실습 수강 신청서</div>
+        <div class="panel-sub">아래 1~4번 항목을 입력하신 뒤 5번 평생교육원 링크에서 회원가입을 완료해 주세요.</div>
+
+        <form id="applyForm" onsubmit="return handleApplySubmit(event)">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="userName">1. 이름 <span>*</span></label>
+                    <input type="text" id="userName" placeholder="홍길동" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="userPhone">2. 핸드폰 번호 <span>*</span></label>
+                    <input type="tel" id="userPhone" placeholder="010-1234-5678" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="userJob">3. 직업 (소속 또는 현재 상태) <span>*</span></label>
+                <select id="userJob" required>
+                    <option value="">선택해 주세요</option>
+                    <option value="재직자 (기업/기관 근무)">재직자 (기업/기관 근무)</option>
+                    <option value="신중년 구직자">신중년 구직자</option>
+                    <option value="자영업 / 프리랜서">자영업 / 프리랜서</option>
+                    <option value="대학생 / 대학원생">대학생 / 대학원생</option>
+                    <option value="기타">기타</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="userPurpose">4. 수강 목적 <span>*</span></label>
+                <textarea id="userPurpose" rows="3" placeholder="예: 직무 역량 강화, 자율주행 및 AI 기초 실습 경험 등" required></textarea>
+            </div>
+
+            <div class="lifelong-guide-card">
+                <div class="step-title">5. 평생교육원에 가입하면 신청이 됩니다!</div>
+                <p>아래 버튼을 눌러 인하공업전문대학 평생교육원 공식 사이트에서 회원가입을 진행해 주세요.</p>
+                <a href="https://elifelong.inhatc.ac.kr/vue/fro_end" target="_blank" rel="noopener noreferrer" class="lifelong-link-btn">
+                    🔗 인하공전 평생교육원 바로가기 (https://elifelong.inhatc.ac.kr/vue/fro_end)
+                </a>
+            </div>
+
+            <button type="submit" class="submit-btn">신청 정보 등록하기</button>
+        </form>
+
+        <div id="completeBanner" class="complete-banner">
+            <h3>✅ 사전 신청 정보가 등록되었습니다!</h3>
+            <p>마지막으로 아래 버튼을 눌러 <strong>인하공전 평생교육원 회원가입</strong>을 완료해 주셔야 최종 수강 신청이 확정됩니다.</p>
+            <a href="https://elifelong.inhatc.ac.kr/vue/fro_end" target="_blank" rel="noopener noreferrer" class="lifelong-link-btn">
+                🎓 평생교육원 가입하러 이동하기 →
+            </a>
+        </div>
+    </section>
+
+    <!-- 2. 강사용 신청인원 확인 섹션 -->
+    <section id="adminSection" class="section-panel admin-theme">
+        <div class="panel-title">📊 수강 신청 인원 현황 (강사용)</div>
+        <div class="panel-sub">비밀번호를 입력하시면 현재까지 등록된 신청자 명단을 확인할 수 있습니다.</div>
+
+        <div class="pw-bar">
+            <input type="password" id="adminPwInput" placeholder="비밀번호 입력 (기본: 1234)">
+            <button type="button" onclick="verifyAdmin()">명단 열기</button>
+        </div>
+
+        <div id="adminListBox" style="display: none;">
+            <div class="admin-toolbar">
+                <span class="count-badge" id="applicantCount">총 신청인원: 0명</span>
+                <button type="button" class="csv-btn" onclick="downloadCsv()">📥 엑셀(CSV) 다운로드</button>
+            </div>
+
+            <div class="applicant-table-wrap">
+                <table class="applicant-table">
+                    <thead>
+                        <tr>
+                            <th>번호</th>
+                            <th>신청일시</th>
+                            <th>1. 이름</th>
+                            <th>2. 핸드폰</th>
+                            <th>3. 직업</th>
+                            <th>4. 수강 목적</th>
+                        </tr>
+                    </thead>
+                    <tbody id="applicantTableBody">
+                        <tr><td colspan="6" style="text-align:center; color:#94a3b8; padding:24px;">아직 등록된 신청자가 없습니다.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+
+<script>
+    const GOOGLE_SCRIPT_URL = "";
+    let memoryApplicants = [];
+
+    function changePhoto(thumbElement) {
+        var mainImg = document.getElementById('mainPhoto');
+        mainImg.src = thumbElement.src;
+        var thumbs = document.querySelectorAll('.thumb-strip img');
+        for (var i = 0; i < thumbs.length; i++) {
+            thumbs[i].classList.remove('active');
+        }
+        thumbElement.classList.add('active');
+    }
+
+    function getApplicants() {
+        try {
+            var raw = localStorage.getItem('aicar_applicants');
+            return raw ? JSON.parse(raw) : memoryApplicants;
+        } catch (e) {
+            return memoryApplicants;
+        }
+    }
+
+    function saveApplicant(record) {
+        memoryApplicants.push(record);
+        try {
+            var raw = localStorage.getItem('aicar_applicants');
+            var list = raw ? JSON.parse(raw) : [];
+            list.push(record);
+            localStorage.setItem('aicar_applicants', JSON.stringify(list));
+        } catch (e) {}
+    }
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function handleApplySubmit(event) {
+        event.preventDefault();
+        var record = {
+            timestamp: new Date().toLocaleString('ko-KR'),
+            name: document.getElementById('userName').value.trim(),
+            phone: document.getElementById('userPhone').value.trim(),
+            job: document.getElementById('userJob').value,
+            purpose: document.getElementById('userPurpose').value.trim()
+        };
+
+        saveApplicant(record);
+
+        if (GOOGLE_SCRIPT_URL) {
+            try {
+                fetch(GOOGLE_SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(record)
+                });
+            } catch (err) {}
+        }
+
+        document.getElementById('applyForm').reset();
+        document.getElementById('completeBanner').style.display = 'block';
+        renderApplicantTable();
+        return false;
+    }
+
+    function renderApplicantTable() {
+        var list = getApplicants();
+        document.getElementById('applicantCount').textContent = '총 신청인원: ' + list.length + '명';
+        var tbody = document.getElementById('applicantTableBody');
+        if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94a3b8; padding:24px;">아직 등록된 신청자가 없습니다.</td></tr>';
+        } else {
+            var html = '';
+            for (var i = 0; i < list.length; i++) {
+                var item = list[i];
+                html += '<tr>' +
+                    '<td>' + (i + 1) + '</td>' +
+                    '<td>' + escapeHtml(item.timestamp) + '</td>' +
+                    '<td><strong>' + escapeHtml(item.name) + '</strong></td>' +
+                    '<td>' + escapeHtml(item.phone) + '</td>' +
+                    '<td>' + escapeHtml(item.job) + '</td>' +
+                    '<td>' + escapeHtml(item.purpose) + '</td>' +
+                    '</tr>';
+            }
+            tbody.innerHTML = html;
+        }
+    }
+
+    function verifyAdmin() {
+        var pw = document.getElementById('adminPwInput').value;
+        if (pw === '1234') {
+            document.getElementById('adminListBox').style.display = 'block';
+            renderApplicantTable();
+        } else {
+            alert('비밀번호가 일치하지 않습니다. (기본값: 1234)');
+        }
+    }
+
+    function downloadCsv() {
+        var list = getApplicants();
+        if (list.length === 0) {
+            alert('다운로드할 신청 데이터가 없습니다.');
+            return;
+        }
+        var csv = '﻿번호,신청일시,이름,핸드폰,직업,수강목적
+';
+        for (var i = 0; i < list.length; i++) {
+            var item = list[i];
+            var row = [
+                i + 1,
+                '"' + item.timestamp + '"',
+                '"' + item.name.replace(/"/g, '""') + '"',
+                '"' + item.phone.replace(/"/g, '""') + '"',
+                '"' + item.job.replace(/"/g, '""') + '"',
+                '"' + item.purpose.replace(/"/g, '""') + '"'
+            ];
+            csv += row.join(',') + '
+';
+        }
+        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'AI자율주행_수강신청명단.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+</script>
+
+</body>
+</html>
